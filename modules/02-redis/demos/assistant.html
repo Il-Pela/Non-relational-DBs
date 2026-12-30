@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI study assistant</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .mode { display:inline-block; padding:4px 12px; border-radius:20px; background:var(--soft); border:2px solid var(--line); font-size:15px; margin-bottom:14px; }
+  .wrap { display:grid; grid-template-columns:1.25fr 1fr; gap:22px; align-items:start; }
+  .wrap > div { min-width:0; }
+  .panel { border:2px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:16px; }
+  #chat { height:300px; overflow:auto; background:var(--soft); }
+  .msg { padding:8px 12px; border-radius:10px; margin:0 0 8px; max-width:88%; background:#fff; border:1px solid var(--line); overflow-wrap:anywhere; }
+  .msg.you { margin-left:auto; background:#eadcf9; }
+  .msg.stop { background:#ffe3df; border-color:var(--bad); }
+  .msg small { display:block; color:#5b5466; }
+  .chips button { padding:7px 11px; font-size:15px; }
+  form { display:flex; gap:10px; margin-bottom:14px; }
+  form input { flex:1; min-width:0; font:inherit; padding:10px 12px; border:2px solid var(--p); border-radius:9px; }
+  .status { list-style:none; padding:0; margin:0; }
+  .status li { padding:7px 0; border-bottom:1px solid var(--line); }
+  .status b { display:inline-block; min-width:150px; }
+  .ok { color:var(--good); } .no { color:#6b4e00; } .err { color:var(--bad); }
+  pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 Consolas,monospace; max-height:230px; overflow:auto; }
+  @media (max-width:820px) { .wrap { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>AI study assistant</h1>
+<p>Ask a question about your notes. The answers are ready-made examples: here you study the memory, not the AI.</p>
+<div class="mode" id="mode">Starting...</div>
+<div class="wrap">
+  <div>
+    <div class="row" role="group" aria-label="User"><span>You are</span>
+      <button data-user="anna" aria-pressed="true">Anna</button><button data-user="bruno" aria-pressed="false">Bruno</button></div>
+    <div class="panel" id="chat" role="log" aria-label="Chat" tabindex="0"></div>
+    <form id="form"><input id="question" aria-label="Your question" placeholder="Write a question" autocomplete="off"><button class="main" id="send">Ask</button></form>
+    <div class="row chips" id="ideas"></div>
+  </div>
+  <div>
+    <div class="panel"><h2>What works</h2><ul class="status" id="status"></ul></div>
+    <div class="panel"><h2>What the AI received</h2><pre id="memory">Nothing yet</pre></div>
+    <div class="panel"><h2 id="logtitle">What Redis was asked</h2><pre id="log">Nothing yet</pre></div>
+  </div>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const LIMIT = 5;
+const AI_SECONDS = 2;
+
+// ---------- The "AI": ready-made answers, so nobody needs an account or a key ----------
+const notes = [
+  { topic: "SQL", words: ["primary key"], answer: "A primary key is a column that identifies one row, for example the id of a customer." },
+  { topic: "SQL", words: ["join"], answer: "A join puts together rows from different tables, using their keys." },
+  { topic: "Redis", words: ["redis"], answer: "Redis is a very fast key-value database that keeps its data in memory." },
+  { topic: "Redis", words: ["ttl", "expir"], answer: "TTL means time to live: how many seconds a key has left before it disappears." },
+  { topic: "Clusters", words: ["sharding"], answer: "Sharding divides the data between many servers. Each server holds a different part." },
+  { topic: "Clusters", words: ["replication"], answer: "Replication keeps copies of the same data on more than one server." },
+  { topic: "Documents", words: ["aggregate"], answer: "An aggregate is a group of data that you read and save as one unit, like an order with its items." },
+];
+const ideas = ["What is a primary key?", "What is Redis?", "What is sharding?", "My favourite topic is graphs", "What is my favourite topic?"];
+
+// Uses only the question and the messages that came from the memory, like a real AI model.
+function think(question, memory) {
+  const text = question.toLowerCase();
+  if (/what.*my favourite topic/.test(text)) {
+    const said = memory.map((m) => /^you: my favourite topic is (.+)/i.exec(m)).filter(Boolean).pop();
+    return { personal: true, answer: said ? `You told me: ${said[1].replace(/[.!?]+$/, "")}.` : "I don't know. You didn't tell me, or I forgot it." };
+  }
+  if (/^my favourite topic is /.test(text)) return { personal: true, answer: "Nice! I'll remember it, if my memory works." };
+  const note = notes.find((n) => n.words.some((w) => text.includes(w)));
+  return note ? { answer: note.answer, topic: note.topic } : { personal: true, answer: "I don't have a note about that. Try one of the questions below." };
+}
+
+// ---------- The memory: your query files, or an imitation when there is no server ----------
+const labels = { "1-save-message": "save a message", "2-read-chat": "read the last messages", "2-forget-chat": "set when to forget the chat", "3-read-answer": "look for a saved answer", "3-save-answer": "save the answer", "3-count-question": "count the question", "4-count-topic": "one more point to the topic", "4-top-topics": "read the top topics" };
+const fake = { data: new Map(),
+  get(key) { const e = this.data.get(key); if (e?.until && e.until < Date.now()) { this.data.delete(key); return undefined; } return e; },
+  set(key, value, seconds) { this.data.set(key, { value, until: seconds ? Date.now() + seconds * 1000 : 0 }); } };
+const imitation = {
+  "1-save-message": ({ user, message }) => { const e = fake.get("chat:" + user); if (e) e.value.push(message); else fake.set("chat:" + user, [message]); return ["ok"]; },
+  "2-read-chat": ({ user }) => [(fake.get("chat:" + user)?.value ?? []).slice(-6)],
+  "2-forget-chat": ({ user }) => { const e = fake.get("chat:" + user); if (e) e.until = Date.now() + 1800e3; return [1]; },
+  "3-read-answer": ({ question }) => [fake.get("answer:" + question)?.value ?? null],
+  "3-save-answer": ({ question, answer }) => { fake.set("answer:" + question, answer, 600); return ["OK"]; },
+  "3-count-question": ({ user }) => { const e = fake.get("limit:" + user); if (e) e.value++; else fake.set("limit:" + user, 1, 60); return [fake.get("limit:" + user).value, 1]; },
+  "4-count-topic": ({ topic }) => { const e = fake.get("topics") ?? { value: {} }; e.value[topic] = (e.value[topic] ?? 0) + 1; fake.set("topics", e.value); return [String(e.value[topic])]; },
+  "4-top-topics": () => [Object.entries(fake.get("topics")?.value ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([t, n]) => [t, String(n)])],
+};
+let live = false;
+let log = [];
+const state = {};
+
+// Returns the replies, or null if the query is empty or wrong. Remembers the state for the panel.
+async function ask(name, params = {}) {
+  let result;
+  if (live) {
+    try { result = await (await fetch("/api/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, params }) })).json(); }
+    catch { result = { error: "The app has stopped. Type: npm run app 02" }; }
+  } else result = { commands: [[labels[name]]], replies: imitation[name](params) };
+  if (result.error) { state[name] = { error: result.error }; log.push(`${name}\n   ${result.error}`); return null; }
+  if (!result.commands.length) { state[name] = { empty: true }; return null; }
+  state[name] = { ok: true };
+  result.commands.forEach((c, i) => log.push(live ? `${c.map((w) => (/\s/.test(w) ? JSON.stringify(w) : w)).join(" ")}\n   -> ${JSON.stringify(result.replies[i])}` : "- " + c[0]));
+  return result.replies;
+}
+
+// ---------- The page ----------
+let user = "anna";
+const chats = { anna: [], bruno: [] };
+const features = [
+  ["Saves the chat", ["1-save-message"]],
+  ["Remembers", ["2-read-chat", "2-forget-chat"]],
+  ["Reuses answers", ["3-read-answer", "3-save-answer"]],
+  ["Limits users", ["3-count-question"]],
+  ["Top topics", ["4-count-topic", "4-top-topics"]],
+];
+let top3 = [];
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+
+function draw() {
+  $("chat").replaceChildren(...(chats[user].length ? chats[user].map((m) => {
+    const box = el("div", m.text, `msg ${m.who}`);
+    if (m.info) box.append(el("small", m.info));
+    return box;
+  }) : [el("p", "No messages yet.")]));
+  $("chat").scrollTop = $("chat").scrollHeight;
+  $("status").replaceChildren(...features.map(([title, names]) => {
+    const li = el("li", ""), s = names.map((n) => state[n] ?? {});
+    li.append(el("b", title));
+    li.append(s.some((x) => x.error) ? el("span", "error, see below", "err") : s.some((x) => x.empty) ? el("span", "not written yet", "no") : s.every((x) => x.ok) ? el("span", "\u2713 running", "ok") : el("span", "waiting", "no"));
+    return li;
+  }));
+  if (top3.length) $("status").append(el("li", "Most asked: " + top3.join(", ")));
+  $("log").textContent = log.join("\n") || "Nothing yet";
+  document.querySelectorAll("[data-user]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.user === user));
+}
+async function readTop() {
+  const flat = (await ask("4-top-topics"))?.[0];
+  top3 = Array.isArray(flat) ? flat.filter((_, i) => i % 2 === 0).map((t, i) => `${t} (${flat[i * 2 + 1] ?? "?"})`) : [];
+}
+async function saveMessage(who, text) {
+  await ask("1-save-message", { user, message: `${who}: ${text}` });
+  await ask("2-forget-chat", { user });
+}
+async function send(text) {
+  const question = text.trim().replace(/["']/g, "");
+  if (!question) return;
+  $("send").disabled = true;
+  document.querySelectorAll("[data-user], #ideas button").forEach((b) => { b.disabled = true; });
+  log = [];
+  chats[user].push({ who: "you", text: question });
+  draw();
+  const start = performance.now();
+  const count = Number((await ask("3-count-question", { user }))?.[0] ?? 0);
+  if (count > LIMIT) {
+    chats[user].push({ who: "stop", text: `Stop! That was question number ${count}, and you can ask ${LIMIT} in one minute. Wait a little.` });
+  } else {
+    // Read the memory first: the new question is not part of it yet.
+    const read = (await ask("2-read-chat", { user }))?.[0];
+    const memory = Array.isArray(read) ? read : [];
+    $("memory").textContent = memory.length ? `${memory.length} old messages:\n${memory.join("\n")}` : "No old messages: the AI doesn't know what you said before.";
+    const key = question.toLowerCase().replace(/[?!.]+$/, "");
+    const saved = (await ask("3-read-answer", { question: key }))?.[0];
+    let answer = typeof saved === "string" ? saved : null, info;
+    if (answer !== null) info = `from Redis, no AI needed: ${Math.max(1, Math.round(performance.now() - start))} ms`;
+    else {
+      draw();
+      await new Promise((done) => setTimeout(done, AI_SECONDS * 1000));
+      const thought = think(question, memory);
+      answer = thought.answer;
+      info = `from the AI: ${((performance.now() - start) / 1000).toFixed(1)} s`;
+      // Personal answers are never shared: Anna's favourite topic is not Bruno's.
+      if (!thought.personal) await ask("3-save-answer", { question: key, answer });
+    }
+    const topic = think(question, []).topic;
+    if (topic) await ask("4-count-topic", { topic });
+    await saveMessage("you", question);
+    await saveMessage("assistant", answer);
+    chats[user].push({ who: "assistant", text: answer, info });
+  }
+  await readTop();
+  $("send").disabled = false;
+  document.querySelectorAll("[data-user], #ideas button").forEach((b) => { b.disabled = false; });
+  draw();
+}
+$("form").onsubmit = (event) => { event.preventDefault(); if ($("send").disabled) return; send($("question").value); $("question").value = ""; };
+$("ideas").append(...ideas.map((text) => { const b = el("button", text); b.type = "button"; b.onclick = () => send(text); return b; }));
+document.querySelectorAll("[data-user]").forEach((b) => { b.onclick = () => { user = b.dataset.user; draw(); }; });
+
+(async () => {
+  try { live = (await (await fetch("/api/hello")).json()).app === "assistant"; } catch { live = false; }
+  $("mode").textContent = live ? "Using your queries and your Redis" : "Demo: the finished assistant, without Redis";
+  if (!live) $("logtitle").textContent = "What Redis would do";
+  await readTop();
+  log = [];
+  draw();
+})();
+</script>
+</body>
+</html>

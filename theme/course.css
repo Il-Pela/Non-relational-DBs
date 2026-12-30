@@ -1,0 +1,61 @@
+/* @theme course */
+/* Colours come from course.yaml; the values here are only used by the VS Code preview. */
+:root { --primary: #5e2c95; --practice: #ffe599; --text: #33303a; }
+section {
+  width: 1280px; height: 720px; box-sizing: border-box; padding: 60px 72px 56px;
+  display: flex; flex-direction: column; justify-content: flex-start;
+  background: #fff; color: var(--text);
+  font: 400 30px/1.42 "Source Sans 3", "Segoe UI", Arial, sans-serif;
+}
+h1, h2 { font-family: "Raleway", "Segoe UI", Arial, sans-serif; font-weight: 700; line-height: 1.15; margin: 0 0 26px; }
+h1 { font-size: 46px; color: var(--primary); }
+h2 { font-size: 30px; color: var(--primary); margin-bottom: 10px; }
+p, ul, ol { margin: 0 0 18px; }
+ul, ol { padding-left: 34px; }
+li { margin: 8px 0; }
+strong { color: var(--primary); }
+a { color: var(--primary); }
+img { display: block; margin: 0 auto; }
+table { border-collapse: collapse; width: 100%; font-size: 26px; margin: 0 0 18px; }
+th { background: var(--primary); color: #fff; text-align: left; }
+th, td { padding: 10px 16px; border: 1px solid #d9d3e2; background-clip: padding-box; }
+td { background: #fff; color: var(--text); }
+code { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: .86em; background: #f1edf6; padding: 2px 7px; border-radius: 5px; color: #3b1a61; }
+pre { background: #251a33; border-radius: 10px; padding: 18px 24px; margin: 0 0 18px; font-size: 22px; line-height: 1.4; }
+pre code { background: none; color: #f5f0fa; padding: 0; font-size: 1em; }
+pre .hljs-keyword, pre .hljs-attr { color: #ffd76b; }
+pre .hljs-string { color: #a5e3a8; }
+pre .hljs-number, pre .hljs-literal { color: #9fd0ff; }
+pre .hljs-comment { color: #c0b4cf; }
+section::after { font-size: 18px; color: #6d6677; right: 36px; bottom: 22px; }
+
+/* title and section slides */
+section.title { justify-content: flex-start; padding-top: 150px; background: linear-gradient(to bottom, #fff 56%, var(--primary) 56%); }
+section.title h1 { font-size: 72px; color: #17131c; margin-bottom: 14px; }
+section.lead { background: var(--primary); color: #fff; justify-content: center; }
+section.lead h1 { font-size: 76px; color: #fff; max-width: 1000px; }
+section.lead p { font-size: 34px; color: #efe6fa; }
+section.lead::after, section.title::after { color: transparent; }
+
+/* practice slides */
+section.practice { background: var(--practice); color: #17131c; }
+section.practice h1, section.practice strong, section.practice a { color: #17131c; }
+section.practice::before { content: "practice"; position: absolute; top: 34px; right: -62px; width: 250px; text-align: center; transform: rotate(45deg); background: #17131c; color: #fff; font: 700 24px/42px "Raleway", Arial, sans-serif; }
+section.practice code { background: #fff6da; color: #17131c; }
+section.practice pre code { background: none; color: #f5f0fa; }
+section.practice::after { color: #4b4427; }
+
+/* blocks */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.cards.three { grid-template-columns: repeat(3, 1fr); }
+.cards > div { background: #f6f2fa; border-radius: 12px; padding: 20px 26px; }
+.cards > div p { margin: 0; }
+.practice .cards > div { background: #fff6da; }
+.big { font-size: 38px; line-height: 1.35; }
+.time { font: 700 24px/1 "Raleway", Arial, sans-serif; margin: -10px 0 24px; }
+.demo { display: inline-block; background: #17131c; color: #fff !important; text-decoration: none; padding: 16px 30px; border-radius: 10px; font-weight: 700; }
+.src { position: absolute; left: 72px; bottom: 22px; font-size: 18px; color: #6d6677; }
+.practice .src { color: #4b4427; }
+section.sources { font-size: 22px; }
+section.sources li { margin: 6px 0; }

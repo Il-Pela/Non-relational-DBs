@@ -1,0 +1,26 @@
+{
+  "name": "non-relational-dbs-course",
+  "version": "2027.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hello": "node scripts/hello.mjs",
+    "check": "node scripts/check.mjs",
+    "db": "node scripts/db.mjs",
+    "cli": "node scripts/cli.mjs",
+    "app": "node scripts/app.mjs",
+    "start": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "pdf": "node scripts/build.mjs --pdf",
+    "quiz": "node scripts/quiz.mjs"
+  },
+  "dependencies": {
+    "redis": "^6.4.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@fontsource/raleway": "^5.0.0",
+    "@fontsource/source-sans-3": "^5.0.0",
+    "@marp-team/marp-cli": "^4.5.1"
+  }
+}

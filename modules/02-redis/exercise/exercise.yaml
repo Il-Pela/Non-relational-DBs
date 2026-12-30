@@ -1,0 +1,119 @@
+# Read by "npm run check 02". Check types are in scripts/check.mjs.
+title: "Exercise: give the assistant a memory"
+minutes: 100
+student_files: [queries/2-read-chat.redis, queries/2-forget-chat.redis, queries/3-read-answer.redis, queries/3-save-answer.redis, queries/3-count-question.redis, queries/4-count-topic.redis, queries/4-top-topics.redis]
+
+steps:
+  - title: "1. Run it"
+    checks:
+      - { type: redis_ping, label: Redis is running, hint: "Type: npm run db redis" }
+      - type: redis_query
+        label: A message is saved at the end of the chat
+        hint: "This file was ready. The line is: RPUSH chat:{user} {message}"
+        file: queries/1-save-message.redis
+        params: { user: check, message: hello }
+        clean: ["chat:check"]
+        before: ["RPUSH chat:check first"]
+        then: "LRANGE chat:check 0 -1"
+        equals: ["first", "hello"]
+
+  - title: "2. Change it"
+    checks:
+      - type: redis_query
+        label: The AI gets only the last 6 messages
+        hint: Positions can start from the end. -1 is the last one, -2 the one before
+        file: queries/2-read-chat.redis
+        params: { user: check }
+        clean: ["chat:check"]
+        before: ["RPUSH chat:check m1 m2 m3 m4 m5 m6 m7 m8"]
+        equals: ["m3", "m4", "m5", "m6", "m7", "m8"]
+      - type: redis_query
+        label: The chat is forgotten after 30 minutes
+        hint: EXPIRE wants seconds. How many seconds are 30 minutes?
+        file: queries/2-forget-chat.redis
+        params: { user: check }
+        clean: ["chat:check"]
+        before: ["RPUSH chat:check hello"]
+        then: "TTL chat:check"
+        between: [1795, 1800]
+
+  - title: "3. Write it"
+    checks:
+      - type: redis_query
+        label: A saved answer can be read
+        hint: Which command reads the value of a key?
+        file: queries/3-read-answer.redis
+        params: { question: check question }
+        clean: ["answer:check question"]
+        before: ["SET 'answer:check question' 'it works'"]
+        equals: it works
+      - type: redis_query
+        label: A new answer is saved
+        hint: "SET, then the key, then the value"
+        file: queries/3-save-answer.redis
+        params: { question: check question, answer: it works }
+        clean: ["answer:check question"]
+        then: "GET 'answer:check question'"
+        equals: it works
+      - type: redis_query
+        label: The saved answer disappears after 10 minutes
+        hint: "Add EX and the number of seconds at the end of SET"
+        file: queries/3-save-answer.redis
+        params: { question: check question, answer: it works }
+        clean: ["answer:check question"]
+        then: "TTL 'answer:check question'"
+        between: [595, 600]
+      - type: redis_query
+        label: Every question is counted
+        hint: "Line 1: which command adds 1 to a number?"
+        file: queries/3-count-question.redis
+        params: { user: check }
+        clean: ["limit:check"]
+        times: 3
+        first: true
+        equals: 3
+      - type: redis_query
+        label: The counter disappears after 60 seconds
+        hint: "Line 2: EXPIRE, the key, the seconds"
+        file: queries/3-count-question.redis
+        params: { user: check }
+        clean: ["limit:check"]
+        then: "TTL limit:check"
+        between: [55, 60]
+      - type: redis_query
+        label: A new question doesn't restart the 60 seconds
+        hint: "Add NX at the end of line 2: only if there is no expiration yet"
+        file: queries/3-count-question.redis
+        params: { user: check }
+        clean: ["limit:check"]
+        before: ["SET limit:check 1 EX 20"]
+        then: "TTL limit:check"
+        between: [15, 20]
+
+  - title: "4. Extra"
+    optional: true
+    checks:
+      - type: redis_query
+        label: A topic gets one more point
+        hint: "ZINCRBY, the key, the points, the member"
+        file: queries/4-count-topic.redis
+        params: { topic: check topic }
+        clean: ["topics:backup"]
+        before: ["COPY topics topics:backup", "DEL topics", "ZADD topics 4 'check topic'"]
+        then: "ZSCORE topics 'check topic'"
+        after: ["DEL topics", "COPY topics:backup topics"]
+        equals: "5"
+      - type: redis_query
+        label: The three most popular topics, best first
+        hint: "ZRANGE with the positions 0 2, then REV, then WITHSCORES"
+        file: queries/4-top-topics.redis
+        params: {}
+        clean: ["topics:backup"]
+        before: ["COPY topics topics:backup", "DEL topics", "ZADD topics 1 a 4 b 3 c 2 d"]
+        after: ["DEL topics", "COPY topics:backup topics"]
+        equals: ["b", "4", "c", "3", "d", "2"]
+
+  - title: "Save your work"
+    checks:
+      - { type: committed, files: [queries/2-read-chat.redis, queries/2-forget-chat.redis, queries/3-read-answer.redis, queries/3-save-answer.redis, queries/3-count-question.redis], label: Your queries are committed, hint: "In Source Control: press +, write a message, press Commit" }
+      - { type: pushed, label: Your work is on GitHub, hint: Press Sync Changes in Source Control }

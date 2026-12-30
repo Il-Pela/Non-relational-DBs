@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A cache with an expiration</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .boxes { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .box { border:3px solid var(--line); border-radius:14px; padding:16px; text-align:center; min-height:170px; }
+  .box.active { border-color:#f0a500; background:#fff8e6; }
+  .box b { display:block; font-size:34px; line-height:1.4; }
+  .bar { height:12px; background:#e4dcec; border-radius:6px; overflow:hidden; margin-top:8px; } .bar div { height:100%; background:var(--p); width:0; }
+  input[type=range] { width:240px; max-width:100%; accent-color:var(--p); }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; } .stats div { background:var(--soft); border-radius:10px; padding:10px 14px; } .stats b { font-size:24px; display:block; }
+  @media (max-width:700px) { .boxes { grid-template-columns:1fr; } .box { min-height:0; } .stats { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>A cache with an expiration</h1>
+<p>The shop database is slow. Redis keeps a copy of the price, but only for a while.</p>
+<div class="row"><label for="ttl">Keep the copy for <b id="ttlv"></b> seconds</label><input type="range" id="ttl" min="0" max="20" value="8"></div>
+<div class="row"><button class="main" id="ask">Show me the price</button><button id="change">The shop changes the price</button><button id="reset">Start again</button></div>
+<div class="boxes">
+  <div class="box" id="appbox"><h2>You see</h2><b id="seen">?</b><span id="fresh"></span></div>
+  <div class="box" id="redisbox"><h2>Redis (fast)</h2><b id="copy">empty</b><span id="left"></span><div class="bar"><div id="bar"></div></div></div>
+  <div class="box" id="dbbox"><h2>Shop database (slow)</h2><b id="real"></b><span>always right</span></div>
+</div>
+<div class="message" id="message" role="status">Press "Show me the price" two times.</div>
+<div class="stats"><div><b id="hits">0</b>from Redis</div><div><b id="misses">0</b>from the database</div><div><b id="old">0</b>old prices shown</div><div><b id="time">0 s</b>total waiting time</div></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const DB_MS = 1500, REDIS_MS = 1;
+let price, copy, stats, busy, run = 0;
+const active = (id) => ["appbox", "redisbox", "dbbox"].forEach((b) => $(b).classList.toggle("active", b === id));
+const say = (text) => { $("message").textContent = text; };
+
+function tick() {
+  if (copy && Date.now() >= copy.until) { copy = null; if (!busy) say("The copy has expired. The next question goes to the database again."); }
+  const left = copy ? (copy.until - Date.now()) / 1000 : 0;
+  $("copy").textContent = copy ? `${copy.value} €` : "empty";
+  $("left").textContent = copy ? `disappears in ${Math.ceil(left)} s` : "no copy";
+  $("bar").style.width = copy ? `${(100 * left) / copy.ttl}%` : "0";
+  $("real").textContent = `${price} €`;
+  $("ttlv").textContent = $("ttl").value;
+  $("hits").textContent = stats.hits; $("misses").textContent = stats.misses; $("old").textContent = stats.old;
+  $("time").textContent = `${((stats.misses * DB_MS + stats.hits * REDIS_MS) / 1000).toFixed(1)} s`;
+}
+function seen(value, from) {
+  const old = value !== price;
+  if (old) stats.old++;
+  $("seen").textContent = `${value} €`;
+  $("fresh").textContent = old ? "old price!" : "right price";
+  say(from === "redis"
+    ? `Hit: Redis had a copy, so the answer took about 1 ms.${old ? " But the shop has changed the price: this one is old." : ""}`
+    : `Miss: no copy in Redis. The database needed ${DB_MS / 1000} seconds${Number($("ttl").value) ? ", and now Redis keeps a copy." : ". With 0 seconds we keep no copy."}`);
+}
+$("ask").onclick = () => {
+  if (busy) return;
+  tick();
+  if (copy) { stats.hits++; active("redisbox"); seen(copy.value, "redis"); return tick(); }
+  busy = true;
+  const thisRun = run;
+  $("ask").disabled = true;
+  active("dbbox");
+  say("No copy in Redis: asking the slow database...");
+  setTimeout(() => {
+    if (thisRun !== run) return;
+    busy = false;
+    $("ask").disabled = false;
+    stats.misses++;
+    const ttl = Number($("ttl").value);
+    if (ttl) copy = { value: price, ttl, until: Date.now() + ttl * 1000 };
+    seen(price, "db");
+    tick();
+  }, DB_MS);
+};
+$("change").onclick = () => { price += 1; say(copy ? "New price in the database. Redis doesn't know it. Ask now!" : "New price in the database."); tick(); };
+$("ttl").oninput = tick;
+function reset() {
+  run++; price = 10; copy = null; busy = false; stats = { hits: 0, misses: 0, old: 0 };
+  $("ask").disabled = false; $("seen").textContent = "?"; $("fresh").textContent = ""; active(null);
+  say('Press "Show me the price" two times.'); tick();
+}
+$("reset").onclick = reset;
+reset();
+setInterval(tick, 100);
+</script>
+</body>
+</html>

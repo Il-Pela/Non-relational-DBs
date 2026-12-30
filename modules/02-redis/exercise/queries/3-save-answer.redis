@@ -1,0 +1,5 @@
+# 3. WRITE IT
+# When: after a new answer from the AI.
+# Save {answer} in the key  answer:{question}  and let it disappear after 10 minutes.
+# You can use: {question} {answer}
+

@@ -1,0 +1,14 @@
+# For each part of the AI assistant write one of:
+# key-value, document, column-family, graph
+
+# The last messages of the open chat. We always know the user, and it must be very fast.
+this_conversation: ""
+
+# Every message ever sent: millions of rows, only added, read in time order for one user.
+all_past_chats: ""
+
+# Course notes: some have images, some have tables, some only text.
+course_notes: ""
+
+# Which topic do I need to study before another one?
+topics_and_links: ""

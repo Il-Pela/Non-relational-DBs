@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git flow</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .areas { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .area { background:var(--soft); border:2px solid var(--line); border-radius:12px; padding:14px; min-height:270px; }
+  .area small { display:block; margin-bottom:12px; }
+  .area.online { border-color:var(--p); }
+  .chip { background:#fff; border:2px solid var(--p); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:16px; overflow-wrap:anywhere; }
+  .chip.changed { background:var(--y); }
+  .empty { font-style:italic; }
+  @media (max-width:760px) { .areas { grid-template-columns:1fr 1fr; } .area { min-height:150px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Git flow</h1>
+<p>Change a file and bring it all the way to GitHub.</p>
+<div class="row">
+  <button id="edit">1. Edit a file</button>
+  <button id="stage">2. Stage (+)</button>
+  <button id="commit">3. Commit</button>
+  <button id="push">4. Push</button>
+</div>
+<div class="message" id="message" role="status">Start here: press "Edit a file".</div>
+<div class="areas">
+  <section class="area"><h2>Your files</h2><small>You edit here</small><div id="files"></div></section>
+  <section class="area"><h2>Staging area</h2><small>Chosen for the next commit</small><div id="staged"></div></section>
+  <section class="area"><h2>Your history</h2><small>Commits in your workspace</small><div id="local"></div></section>
+  <section class="area online"><h2>GitHub</h2><small>The online copy</small><div id="remote"></div></section>
+</div>
+<div class="row" style="margin-top:20px">
+  <button id="broke">My laptop broke!</button>
+  <button id="reset">Start again</button>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fileNames = ["about-me.yaml", "my-app.txt", "order.json"];
+let state;
+const start = () => ({ edits: 0, changed: [], staged: [], local: [], remote: [] });
+const say = (text) => { $("message").textContent = text; };
+
+function show(id, items, changed) {
+  $(id).replaceChildren(...(items.length ? items : ["Nothing here"]).map((text) => {
+    const el = document.createElement("div");
+    el.className = items.length ? "chip" + (changed ? " changed" : "") : "empty";
+    el.textContent = text;
+    return el;
+  }));
+}
+function draw() {
+  show("files", state.changed.map((f) => f + " (M)"), true);
+  show("staged", state.staged, true);
+  show("local", state.local);
+  show("remote", state.remote);
+  $("stage").disabled = !state.changed.length;
+  $("commit").disabled = !state.staged.length;
+  $("push").disabled = state.local.length === state.remote.length;
+}
+$("edit").onclick = () => {
+  const name = fileNames[state.edits++ % fileNames.length];
+  if (!state.changed.includes(name)) state.changed.push(name);
+  say(`You changed ${name}. Git sees it as modified (M), but nothing is saved in the history yet.`);
+  draw();
+};
+$("stage").onclick = () => {
+  state.staged = [...new Set([...state.staged, ...state.changed])];
+  state.changed = [];
+  say("Staged: you chose what goes in the next commit.");
+  draw();
+};
+$("commit").onclick = () => {
+  state.local.push(`Commit ${state.local.length + 1}: ${state.staged.join(", ")}`);
+  state.staged = [];
+  say("Committed: the snapshot is in your history. But look at GitHub: it doesn't have it yet!");
+  draw();
+};
+$("push").onclick = () => {
+  state.remote = [...state.local];
+  say("Pushed: now GitHub has all your commits. Your work is safe.");
+  draw();
+};
+$("broke").onclick = () => {
+  const lost = state.local.length - state.remote.length;
+  const open = state.changed.length + state.staged.length;
+  state.local = [...state.remote];
+  state.changed = [];
+  state.staged = [];
+  say(lost || open
+    ? `New laptop! You got ${state.remote.length} commit(s) back from GitHub. Lost forever: ${lost} commit(s) not pushed and ${open} file(s) not committed.`
+    : `New laptop! You got ${state.remote.length} commit(s) back from GitHub. You lost nothing.`);
+  draw();
+};
+$("reset").onclick = () => { state = start(); say('Start here: press "Edit a file".'); draw(); };
+state = start();
+draw();
+</script>
+</body>
+</html>

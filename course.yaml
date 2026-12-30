@@ -1,0 +1,21 @@
+# Course settings. Change them here, then run: npm run build
+title: NoSQL Databases
+teacher: Francesco Pelacani
+year: 2026-2027
+total_hours: 48
+
+theme:
+  primary: "#5e2c95"      # section slides, headings
+  practice: "#ffe599"     # practice slides
+  text: "#33303a"
+
+# status: ready = built by "npm run build"; planned = not written yet
+modules:
+  - { id: 00-git-setup,       title: Git and setup,                   hours: 4,  status: ready }
+  - { id: 01-introduction,    title: Introduction to NoSQL,           hours: 6,  status: ready }
+  - { id: 02-redis,           title: Key-value databases and Redis,   hours: 7,  status: ready }
+  - { id: 03-cassandra,       title: Column databases and Cassandra,  hours: 7,  status: planned }
+  - { id: 04-mongodb,         title: Document databases and MongoDB,  hours: 10, status: planned }
+  - { id: 05-neo4j,           title: Graph databases and Neo4j,       hours: 7,  status: planned }
+  - { id: 06-which-database,  title: Which database would you use?,   hours: 3,  status: planned }
+  - { id: 07-review-exam,     title: Review and exam,                 hours: 4,  status: planned }

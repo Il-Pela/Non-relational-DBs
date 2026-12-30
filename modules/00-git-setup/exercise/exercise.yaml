@@ -1,0 +1,24 @@
+# Read by "npm run check 00". Check types are in scripts/check.mjs.
+title: "Exercise: your first commits"
+minutes: 45
+student_files: [about-me.yaml, my-app.txt]
+
+steps:
+  - title: "1. Run it"
+    checks:
+      - type: redis_ping
+        label: Redis is running
+        hint: "Type: npm run db redis"
+
+  - title: "2. Change it"
+    checks:
+      - { type: field, file: about-me.yaml, path: nickname, not: CHANGE ME, label: You wrote your nickname, hint: Open about-me.yaml and replace CHANGE ME }
+      - { type: field, file: about-me.yaml, path: favourite_app, not: CHANGE ME, label: You wrote your favourite app, hint: Open about-me.yaml and replace CHANGE ME }
+      - { type: field, file: about-me.yaml, path: one_thing_i_want_to_learn, not: CHANGE ME, label: You wrote what you want to learn, hint: Open about-me.yaml and replace CHANGE ME }
+      - { type: committed, files: [about-me.yaml], label: The file has no unsaved changes in Git, hint: "In Source Control: press +, write a message, press Commit" }
+
+  - title: "3. Write it"
+    checks:
+      - { type: min_lines, file: my-app.txt, count: 3, label: my-app.txt has at least three lines, hint: Write one piece of data on each line }
+      - { type: committed, files: [my-app.txt], label: my-app.txt is committed, hint: "In Source Control: press +, write a message, press Commit" }
+      - { type: pushed, label: Your work is on GitHub, hint: Press Sync Changes in Source Control }

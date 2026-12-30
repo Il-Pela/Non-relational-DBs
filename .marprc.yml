@@ -1,0 +1,5 @@
+# Slide settings. Emoji use the system font, so the slides work offline.
+html: true
+options:
+  emoji:
+    unicode: false

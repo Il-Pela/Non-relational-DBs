@@ -1,0 +1,4 @@
+# 4. EXTRA
+# When: every time the page is updated.
+# Read the first 3 members of the sorted set  topics  from the highest score, with their scores.
+

@@ -1,0 +1,5 @@
+# 1. RUN IT: this query is ready.
+# When: after every message, yours or the assistant's.
+# You can use: {user} {message}
+
+RPUSH chat:{user} {message}

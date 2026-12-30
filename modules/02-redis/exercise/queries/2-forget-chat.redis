@@ -1,0 +1,6 @@
+# 2. CHANGE IT
+# When: after every message.
+# Now the chat disappears after 10 seconds. Change it to 30 minutes.
+# You can use: {user}
+
+EXPIRE chat:{user} 10

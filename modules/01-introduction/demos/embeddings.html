@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search by meaning</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .wrap { display:grid; grid-template-columns:1.5fr 1fr; gap:24px; align-items:start; }
+  svg { width:100%; height:auto; background:var(--soft); border:2px solid var(--line); border-radius:12px; }
+  svg text { font-size:15px; fill:var(--ink); }
+  ol { padding-left:24px; margin:0 0 18px; }
+  li { margin:8px 0; }
+  .choices button { text-align:left; }
+  @media (max-width:760px) { .wrap { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Search by meaning</h1>
+<p>Every note is a point on the map. Notes with a similar meaning are close together.</p>
+<div class="row choices" id="questions"></div>
+<div class="wrap">
+  <svg id="map" viewBox="0 0 640 440" role="img" aria-label="Map of notes"></svg>
+  <div>
+    <h2>Search by meaning finds</h2><ol id="near"></ol>
+    <h2>Search by word finds</h2><p id="word"></p>
+  </div>
+</div>
+<p style="margin-top:18px"><small>The positions on this map were placed by hand to show the idea. Real embeddings are made by an AI model and have hundreds of numbers for each text, not two.</small></p>
+</main>
+<script>
+const notes = [
+  { text: "Rows are linked with foreign keys", x: 110, y: 90 },
+  { text: "A join puts tables back together", x: 170, y: 140 },
+  { text: "The primary key identifies a row", x: 90, y: 180 },
+  { text: "Copies of the data live on many servers", x: 400, y: 80 },
+  { text: "If one machine stops, another one answers", x: 440, y: 130 },
+  { text: "Sharding divides the data between machines", x: 370, y: 170 },
+  { text: "Push sends your commits to GitHub", x: 140, y: 330 },
+  { text: "A commit is a snapshot of the project", x: 200, y: 370 },
+  { text: "Stage the files you want to save", x: 110, y: 385 },
+  { text: "Friends of friends are easy to find in a graph", x: 420, y: 340 },
+  { text: "Arrows show who follows whom", x: 460, y: 385 },
+  { text: "People with the same hobby are two steps away", x: 380, y: 395 },
+];
+const questions = [
+  { text: "What happens when a computer breaks?", word: "breaks", x: 425, y: 108 },
+  { text: "How do I upload my work?", word: "upload", x: 150, y: 352 },
+  { text: "How do I combine two lists of customers?", word: "combine", x: 145, y: 112 },
+  { text: "Who could I know?", word: "know", x: 430, y: 364 },
+];
+const $ = (id) => document.getElementById(id);
+let chosen = 0;
+
+function draw() {
+  const q = questions[chosen];
+  // Vector search: measure the distance to every note and keep the three closest.
+  const near = notes.map((n) => ({ ...n, distance: Math.hypot(n.x - q.x, n.y - q.y) })).sort((a, b) => a.distance - b.distance).slice(0, 3);
+  const byWord = notes.filter((n) => n.text.toLowerCase().includes(q.word));
+  $("questions").innerHTML = questions.map((item, i) => `<button data-i="${i}" aria-pressed="${i === chosen}">${item.text}</button>`).join("");
+  $("map").innerHTML =
+    near.map((n) => `<line x1="${q.x}" y1="${q.y}" x2="${n.x}" y2="${n.y}" stroke="#5e2c95" stroke-width="3"/>`).join("") +
+    notes.map((n) => {
+      const rank = near.findIndex((x) => x.text === n.text) + 1;
+      return `<circle cx="${n.x}" cy="${n.y}" r="${rank ? 13 : 8}" fill="${rank ? "#5e2c95" : "#b9adc9"}"><title>${n.text}</title></circle>` +
+        (rank ? `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" style="fill:#fff;font-weight:700">${rank}</text>` : "");
+    }).join("") +
+    `<rect x="${q.x - 13}" y="${q.y - 13}" width="26" height="26" rx="5" fill="#f0a500" stroke="#241f2b" stroke-width="2"/><text x="${q.x}" y="${q.y + 6}" text-anchor="middle" style="font-weight:700">?</text>`;
+  $("near").innerHTML = near.map((n) => `<li>${n.text}</li>`).join("");
+  $("word").textContent = `LIKE '%${q.word}%': ` + (byWord.length ? byWord.map((n) => n.text).join("; ") : "nothing");
+}
+$("questions").onclick = (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  chosen = Number(button.dataset.i);
+  draw();
+  document.querySelector(`[data-i="${chosen}"]`).focus();
+};
+draw();
+</script>
+</body>
+</html>

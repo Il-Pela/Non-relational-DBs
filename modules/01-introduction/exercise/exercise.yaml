@@ -1,0 +1,41 @@
+# Read by "npm run check 01". Check types are in scripts/check.mjs.
+title: "Exercise: from tables to documents"
+minutes: 60
+student_files: [2-order.json, 3-post.json, 4-assistant.yaml]
+
+steps:
+  - title: "1. Run it"
+    checks:
+      - { type: field, file: 1-order.json, path: items, length: 2, label: Order 1001 has its two items inside, hint: Undo your changes to 1-order.json }
+
+  - title: "2. Change it"
+    checks:
+      - { type: field, file: 2-order.json, path: address.city, equals: Ferrara, label: The city is right, hint: Compare the city with the addresses table }
+      - { type: field, file: 2-order.json, path: items.0.qty, equals: 1, label: The number of pizzas is right, hint: Compare qty with the order_items table }
+      - { type: field, file: 2-order.json, path: items, length: 2, label: The order has two items, hint: "One row of order_items is missing. Add a comma after the first item, then the new one" }
+      - { type: field, file: 2-order.json, path: items.1.name, equals: Water, label: The second item is Water, hint: "Copy the shape of the first item: name, qty, price" }
+      - { type: field, file: 2-order.json, path: items.1.qty, equals: 3, label: There are three waters, hint: Numbers don't need quotes }
+      - { type: field, file: 2-order.json, path: items.1.price, equals: 1.5, label: The price of the water is right, hint: "Use a dot for decimals, no quotes" }
+
+  - title: "3. Write it"
+    checks:
+      - { type: field, file: 3-post.json, path: user, equals: anna, label: The post has its user, hint: "Add a comma after 77, then the field user" }
+      - { type: field, file: 3-post.json, path: caption, equals: Sunset in Rimini, label: The post has its caption, hint: Copy the text exactly as in the posts table }
+      - { type: field, file: 3-post.json, path: likes, equals: 1204, label: The post has its likes, hint: Numbers don't need quotes }
+      - { type: field, file: 3-post.json, path: tags, length: 2, label: The post has a list of two tags, hint: "A list uses square brackets, see hint 2 in the README" }
+      - { type: field, file: 3-post.json, path: comments, length: 2, label: The post has a list of two comments, hint: "A list of objects, see hint 3 in the README" }
+      - { type: field, file: 3-post.json, path: comments.0.text, equals: "Beautiful!", label: The first comment has its text, hint: Each comment has the fields user and text }
+      - { type: field, file: 3-post.json, path: comments.1.user, equals: carla, label: The second comment has its user, hint: Each comment has the fields user and text }
+
+  - title: "4. Extra"
+    optional: true
+    checks:
+      - { type: field, file: 4-assistant.yaml, path: this_conversation, one_of: [key-value], label: This conversation, hint: "Fast, and we always know the key" }
+      - { type: field, file: 4-assistant.yaml, path: all_past_chats, one_of: [column-family], label: All past chats, hint: "Many writes, rows of one user together and in order" }
+      - { type: field, file: 4-assistant.yaml, path: course_notes, one_of: [document], label: Course notes, hint: Every note can have different fields }
+      - { type: field, file: 4-assistant.yaml, path: topics_and_links, one_of: [graph], label: Topics and links, hint: Here the connections matter most }
+
+  - title: "Save your work"
+    checks:
+      - { type: committed, files: [2-order.json, 3-post.json, 4-assistant.yaml], label: Your files are committed, hint: "In Source Control: press +, write a message, press Commit" }
+      - { type: pushed, label: Your work is on GitHub, hint: Press Sync Changes in Source Control }

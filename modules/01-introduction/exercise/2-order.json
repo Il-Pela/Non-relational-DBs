@@ -1,0 +1,12 @@
+{
+  "id": 1002,
+  "customer": "Bruno",
+  "created_at": "2027-01-16",
+  "items": [
+    { "name": "Pizza Diavola", "qty": 2, "price": 8.5 }
+  ],
+  "address": {
+    "street": "Corso Italia 12",
+    "city": "Cento"
+  }
+}

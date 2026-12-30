@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharding and replication</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .servers { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .server { border:3px solid var(--p); border-radius:14px; padding:16px; background:var(--soft); min-height:250px; }
+  .server.off { border-color:#8b8394; border-style:dashed; background:#ece9ef; }
+  .server.off .users { opacity:.3; }
+  .users { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+  .user { padding:5px 10px; border-radius:6px; font-size:16px; border:1px solid #6b6374; }
+  .g0 { background:#cfe3ff; } .g1 { background:#d6f0d2; } .g2 { background:#ffd9cf; }
+  .lost { background:#fff; color:var(--bad); border-color:var(--bad); text-decoration:line-through; }
+  @media (max-width:700px) { .servers { grid-template-columns:1fr; } .server { min-height:0; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Sharding and replication</h1>
+<p>Twelve users, three servers. Choose a design, then switch servers off.</p>
+<div class="row" role="group" aria-label="Design" id="modes"></div>
+<div class="servers" id="servers"></div>
+<div class="message" id="message" role="status"></div>
+<h2>Who can still log in?</h2>
+<div class="users" id="users"></div>
+</main>
+<script>
+const groups = [["Anna", "Bruno", "Dario", "Gaia"], ["Ivan", "Luca", "Nadia", "Paolo"], ["Rita", "Sara", "Vera", "Zeno"]];
+// For each design: which groups of users each server holds.
+const designs = {
+  Sharding: [[0], [1], [2]],
+  Replication: [[0, 1, 2], [0, 1, 2], [0, 1, 2]],
+  Both: [[0, 2], [1, 0], [2, 1]],
+};
+let design = "Sharding";
+let on = [true, true, true];
+const $ = (id) => document.getElementById(id);
+const tag = (name, group, lost) => `<span class="user ${lost ? "lost" : "g" + group}">${name}</span>`;
+
+function draw() {
+  $("modes").innerHTML = Object.keys(designs).map((d) => `<button data-design="${d}" aria-pressed="${d === design}">${d}</button>`).join("");
+  $("servers").innerHTML = designs[design].map((held, i) => `
+    <section class="server ${on[i] ? "" : "off"}">
+      <h2>Server ${i + 1}: ${on[i] ? "on" : "off"}</h2>
+      <button data-server="${i}">Switch ${on[i] ? "off" : "on"}</button>
+      <div class="users">${held.flatMap((g) => groups[g].map((u) => tag(u, g))).join("")}</div>
+      Stores ${held.length * 4} users
+    </section>`).join("");
+  const alive = groups.map((_, g) => designs[design].some((held, i) => on[i] && held.includes(g)));
+  $("users").innerHTML = groups.flatMap((names, g) => names.map((u) => tag(u, g, !alive[g]))).join("");
+  const count = alive.filter(Boolean).length * 4;
+  const off = on.filter((x) => !x).length;
+  $("message").textContent = `${design}, ${off} server(s) off: ${count} of 12 users can log in.` +
+    (off === 0 ? ` Each server stores ${designs[design][0].length * 4} users.` : count === 12 ? " Nobody noticed the problem!" : "");
+}
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const { design: d, server } = button.dataset;
+  if (d) { design = d; on = [true, true, true]; }
+  else on[server] = !on[server];
+  draw();
+  document.querySelector(d ? `[data-design="${d}"]` : `[data-server="${server}"]`).focus();
+});
+draw();
+</script>
+</body>
+</html>

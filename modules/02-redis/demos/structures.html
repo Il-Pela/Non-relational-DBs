@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four structures</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .panel { border:2px solid var(--line); border-radius:12px; padding:16px; min-height:270px; }
+  .items { display:flex; flex-wrap:wrap; gap:8px; min-height:52px; margin:12px 0; align-items:center; }
+  .item { background:var(--y); border-radius:8px; padding:8px 12px; font-weight:600; }
+  code { display:block; background:#251a33; color:#f5f0fa; border-radius:8px; padding:9px 12px; font:16px/1.5 Consolas,monospace; min-height:44px; overflow-wrap:anywhere; }
+  .panel .row { margin:0 0 6px; } .panel button { padding:8px 11px; font-size:15px; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; } td { border-bottom:1px solid var(--line); padding:5px 8px; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Four structures</h1>
+<p>Press the buttons and watch what each command does.</p>
+<div class="grid">
+  <section class="panel"><h2>List: a queue at the bakery</h2><div class="row">
+    <button data-do="lpush">Add on the left</button><button data-do="rpush">Add on the right</button><button data-do="lpop">Take from the left</button></div>
+    <div class="items" id="list"></div><code id="listc"></code></section>
+  <section class="panel"><h2>Set: a bag without doubles</h2><div class="row">
+    <button data-do="sea">Add sea</button><button data-do="sun">Add sun</button><button data-do="pizza">Add pizza</button><button data-do="srem">Remove sea</button></div>
+    <div class="items" id="set"></div><code id="setc"></code></section>
+  <section class="panel"><h2>Sorted set: a ranking</h2><div class="row">
+    <button data-do="anna">+10 Anna</button><button data-do="bruno">+10 Bruno</button><button data-do="carla">+10 Carla</button></div>
+    <table id="zset"></table><code id="zsetc"></code></section>
+  <section class="panel"><h2>Hash: a small form</h2><div class="row">
+    <button data-do="city">Change the city</button><button data-do="points">+1 point</button><button data-do="hget">Read only the name</button></div>
+    <table id="hash"></table><code id="hashc"></code></section>
+</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const names = ["Dario", "Elena", "Fabio", "Giulia", "Hugo", "Irene"];
+const cities = ["Ferrara", "Bologna", "Cento"];
+let nextName = 0, nextCity = 0;
+const list = ["Anna", "Bruno"], bag = new Set(["sun"]), scores = { anna: 20, bruno: 30, carla: 10 }, user = { name: "Anna", city: "Cento", points: 5 };
+const show = (id, text) => { $(id).textContent = text; };
+const chips = (items) => items.length ? items.map((i) => `<span class="item">${i}</span>`).join("") : "<em>empty: the key doesn't exist anymore</em>";
+const rows = (pairs) => pairs.map(([a, b]) => `<tr><td>${a}</td><td><b>${b}</b></td></tr>`).join("");
+function draw() {
+  $("list").innerHTML = chips(list);
+  $("set").innerHTML = chips([...bag]);
+  $("zset").innerHTML = rows(Object.entries(scores).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1)));
+  $("hash").innerHTML = rows(Object.entries(user));
+}
+function add(tag) {
+  const isNew = !bag.has(tag);
+  bag.add(tag);
+  show("setc", `SADD tags ${tag}  -> ${isNew ? 1 : "0 (it was already there)"}`);
+}
+function push(side) {
+  const name = names[nextName++ % names.length];
+  if (side === "L") list.unshift(name); else list.push(name);
+  show("listc", `${side}PUSH queue ${name}  -> ${list.length}`);
+}
+function point(name) { scores[name] += 10; show("zsetc", `ZINCRBY ranking 10 ${name}  -> ${scores[name]}`); }
+const actions = {
+  lpush: () => push("L"), rpush: () => push("R"),
+  lpop: () => show("listc", list.length ? `LPOP queue  -> ${list.shift()}` : "LPOP queue  -> (nil)"),
+  sea: () => add("sea"), sun: () => add("sun"), pizza: () => add("pizza"),
+  srem: () => show("setc", `SREM tags sea  -> ${bag.delete("sea") ? 1 : 0}`),
+  anna: () => point("anna"), bruno: () => point("bruno"), carla: () => point("carla"),
+  city: () => { user.city = cities[nextCity++ % cities.length]; show("hashc", `HSET user:7 city ${user.city}  -> 0 (no new field)`); },
+  points: () => { user.points++; show("hashc", `HINCRBY user:7 points 1  -> ${user.points}`); },
+  hget: () => show("hashc", `HGET user:7 name  -> ${user.name}`),
+};
+document.querySelector(".grid").onclick = (event) => {
+  const action = event.target.closest("button")?.dataset.do;
+  if (action) { actions[action](); draw(); }
+};
+show("listc", "LRANGE queue 0 -1"); show("setc", "SMEMBERS tags"); show("zsetc", "ZRANGE ranking 0 -1 REV WITHSCORES"); show("hashc", "HGETALL user:7");
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# 2. CHANGE IT
+# When: before every answer, to remind the AI what you said.
+# Now it reads ALL the messages. Change it to read only the last 6.
+# You can use: {user}
+
+LRANGE chat:{user} 0 -1

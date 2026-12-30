@@ -1,0 +1,13 @@
+{
+  "id": 1001,
+  "customer": "Anna",
+  "created_at": "2027-01-15",
+  "items": [
+    { "name": "Pizza Margherita", "qty": 2, "price": 7.5 },
+    { "name": "Cola", "qty": 1, "price": 2.5 }
+  ],
+  "address": {
+    "street": "Via Roma 5",
+    "city": "Cento"
+  }
+}

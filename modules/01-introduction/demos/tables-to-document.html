@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tables to document</title>
+<style>
+  :root { --p:#5e2c95; --y:#ffe599; --ink:#241f2b; --soft:#f6f2fa; --line:#cfc4de; --bad:#b3261e; --good:#1b6e3c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.5 "Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 6px; color:var(--p); }
+  h2 { font-size:20px; margin:0 0 10px; }
+  p { margin:0 0 14px; }
+  button { font-family:inherit; font-size:17px; font-weight:600; line-height:1.2; padding:12px 18px; border:2px solid var(--p); border-radius:9px; background:#fff; color:var(--p); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--p); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:4px solid #f0a500; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; align-items:center; }
+  .message { background:var(--y); border-radius:9px; padding:14px 18px; margin:18px 0; min-height:56px; font-weight:600; }
+
+  .sides { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+  table { border-collapse:collapse; width:100%; margin:0 0 16px; font-size:16px; }
+  caption { text-align:left; font-weight:700; padding:2px 0; }
+  th { background:var(--p); color:#fff; text-align:left; }
+  th, td { border:1px solid var(--line); padding:6px 10px; }
+  .link { color:#5b5466; font-style:italic; }
+  pre { background:#251a33; color:#f5f0fa; padding:20px; border-radius:12px; margin:0; font:17px/1.55 Consolas,monospace; overflow:auto; }
+  [data-k] { cursor:pointer; border-radius:4px; }
+  .on { background:var(--y) !important; color:#17131c !important; }
+  @media (max-width:760px) { .sides { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Tables to document</h1>
+<p>The same order, stored in two ways. Move the mouse over a value, or use the Tab key, to find it on the other side.</p>
+<div class="row"><button class="main" id="add">Add a topping</button><button id="reset">Start again</button></div>
+<div class="message" id="message" role="status">4 tables on the left, 1 document on the right.</div>
+<div class="sides">
+  <section><h2>Relational: four tables</h2><div id="tables"></div></section>
+  <section><h2>Document: one order</h2><pre id="doc"></pre></section>
+</div>
+</main>
+<script>
+const more = ["olives", "ham", "mushrooms"];
+const $ = (id) => document.getElementById(id);
+let toppings;
+
+// Every value has a key; the same key on both sides means the same value.
+const cell = (key, text) => `<td data-k="${key}" tabindex="0">${text}</td>`;
+const link = (text) => `<td class="link">${text}</td>`;
+const val = (key, text) => `<span data-k="${key}" tabindex="0">${text}</span>`;
+const table = (name, head, rows) =>
+  `<table><caption>${name}</caption><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.join("")}</tr>`).join("")}</table>`;
+
+function draw() {
+  $("tables").innerHTML =
+    table("orders", ["id", "customer"], [[cell("id", 1001), cell("customer", "Anna")]]) +
+    table("order_items", ["id", "order_id", "name", "qty"], [
+      [link(1), link(1001), cell("n1", "Pizza"), cell("q1", 2)],
+      [link(2), link(1001), cell("n2", "Cola"), cell("q2", 1)]]) +
+    table("item_toppings", ["item_id", "topping"], toppings.map((t, i) => [link(1), cell("t" + i, t)])) +
+    table("addresses", ["order_id", "street", "city"], [[link(1001), cell("street", "Via Roma 5"), cell("city", "Cento")]]);
+  $("doc").innerHTML = `{
+  "id": ${val("id", 1001)},
+  "customer": ${val("customer", '"Anna"')},
+  "items": [
+    {
+      "name": ${val("n1", '"Pizza"')},
+      "qty": ${val("q1", 2)},
+      "toppings": [
+${toppings.map((t, i) => "        " + val("t" + i, `"${t}"`)).join(",\n")}
+      ]
+    },
+    { "name": ${val("n2", '"Cola"')}, "qty": ${val("q2", 1)} }
+  ],
+  "address": {
+    "street": ${val("street", '"Via Roma 5"')},
+    "city": ${val("city", '"Cento"')}
+  }
+}`;
+  $("add").disabled = toppings.length === more.length + 1;
+}
+function highlight(event) {
+  const key = event.target.closest?.("[data-k]")?.dataset.k;
+  document.querySelectorAll("[data-k]").forEach((el) => el.classList.toggle("on", el.dataset.k === key));
+}
+document.addEventListener("mouseover", highlight);
+document.addEventListener("focusin", highlight);
+$("add").onclick = () => {
+  const topping = more[toppings.length - 1];
+  toppings.push(topping);
+  draw();
+  $("message").textContent = `Added ${topping}. Tables: a new row in item_toppings, linked by item_id. Document: one more word in the list.`;
+};
+$("reset").onclick = () => { toppings = ["mozzarella"]; draw(); $("message").textContent = "4 tables on the left, 1 document on the right."; };
+toppings = ["mozzarella"];
+draw();
+</script>
+</body>
+</html>

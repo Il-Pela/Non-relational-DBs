@@ -1,0 +1,6 @@
+# 3. WRITE IT
+# When: before every question. The app stops you after 5 questions in one minute.
+# Line 1: add 1 to the key  limit:{user}
+# Line 2: let that key disappear after 60 seconds, but only if it has no expiration yet (NX)
+# You can use: {user}
+

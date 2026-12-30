@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+# Quizzes and solutions stay out of the student repository
+instructor/
