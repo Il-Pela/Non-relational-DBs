@@ -1,0 +1,9 @@
+{
+  "name": "NoSQL course",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "postCreateCommand": "npm install --omit=dev",
+  "postStartCommand": "npm run db redis",
+  "forwardPorts": [8080],
+  "portsAttributes": { "8080": { "label": "Course demos", "onAutoForward": "openBrowser" } }
+}
